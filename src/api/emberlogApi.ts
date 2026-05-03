@@ -1,5 +1,9 @@
 import { API_BASE } from "../config";
 import type { Incident } from "../types/incident";
+import type {
+  TrafficLiveCallsResponse,
+  TrafficSummaryEnvelope,
+} from "../types/traffic";
 
 export interface IncidentListResponse {
   items: Incident[];
@@ -17,6 +21,13 @@ export interface IncidentQueryParams {
   address_search?: string;
   page?: number;
   page_size?: number;
+}
+
+export interface TrafficLiveCallsParams {
+  instance_id?: string;
+  sys_name?: string[];
+  q?: string;
+  hide_encrypted?: boolean;
 }
 
 export async function fetchIncidents(
@@ -66,4 +77,46 @@ export async function fetchIncidents(
   }
 
   return data;
+}
+
+export async function fetchTrafficSummary(
+  instanceId = "trunk-recorder"
+): Promise<TrafficSummaryEnvelope> {
+  const url = new URL("/api/v1/traffic/summary", API_BASE);
+  url.searchParams.set("instance_id", instanceId);
+
+  const response = await fetch(url.toString());
+  if (!response.ok) {
+    throw new Error(`Failed to fetch traffic summary (${response.status})`);
+  }
+
+  return (await response.json()) as TrafficSummaryEnvelope;
+}
+
+export async function fetchTrafficLiveCalls(
+  params: TrafficLiveCallsParams = {}
+): Promise<TrafficLiveCallsResponse> {
+  const url = new URL("/api/v1/traffic/live-calls", API_BASE);
+  const searchParams = url.searchParams;
+
+  searchParams.set("instance_id", params.instance_id ?? "trunk-recorder");
+
+  if (params.q?.trim()) {
+    searchParams.set("q", params.q.trim());
+  }
+
+  if (params.hide_encrypted) {
+    searchParams.set("hide_encrypted", "true");
+  }
+
+  if (params.sys_name?.length) {
+    params.sys_name.forEach((systemName) => searchParams.append("sys_name", systemName));
+  }
+
+  const response = await fetch(url.toString());
+  if (!response.ok) {
+    throw new Error(`Failed to fetch live calls (${response.status})`);
+  }
+
+  return (await response.json()) as TrafficLiveCallsResponse;
 }
